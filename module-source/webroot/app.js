@@ -55,6 +55,7 @@ async function loadApps(){
   finally{appsLoading=false;$('reloadApps').disabled=false;}
 }
 function fill(config){
+  $('clarity').checked=config.clarity===true;
   $('unity').checked=config.volumeUnity;document.querySelectorAll('input[name="mode"]').forEach(el=>{el.checked=el.value===config.effectMode;});
   document.querySelectorAll('input[name="bass"]').forEach(el=>{el.checked=Number(el.value)===(config.bassBoost??0);});
   $('rows').replaceChildren();for(const [pkg,scene] of Object.entries(config.appScenes))addRow(pkg,scene);countRows();modeChanged();
@@ -69,6 +70,18 @@ function renderStatus(state){
   $('status').textContent=state.disabled?'模块已禁用。若尚未重启，请重启以恢复原厂。':state.rebootRequired?'设置已保存，重启手机后应用新设置。':bootMissing?'尚未确认本次开机加载成功。请重启；若仍异常，查看高级诊断。':failed?'配置已挂载，但日志中存在未覆盖或读取失败的应用。请查看高级诊断；这不代表所有应用均失效。':readSeen?'配置已挂载，日志记录到应用实际读取。记录不代表所有应用或当前播放均已验证。':state.active?.volumeUnity?'服务侧配置已挂载，尚无应用实际读取记录。请播放后刷新；仅凭此状态不能确认已解除音量衰减。':'服务侧配置已载入，应用名单音量保持原厂。';
   $('activeSummary').replaceChildren();if(state.active&&!state.disabled&&!bootMissing){for(const text of [`音量衰减：${state.active.volumeUnity?'解除':'原厂'}`,`音效：${modeNames[state.active.effectMode]||'未知'}`]){const chip=document.createElement('span');chip.textContent=text;$('activeSummary').append(chip);}}
   $('scope').textContent=state.activeMeta?.scope==='all'?'覆盖范围：全部可注入应用。':'覆盖范围：小范围测试；升级会保留原有范围设置。';$('evidence').textContent=JSON.stringify(state,null,2);
+  const clarityStates = {
+    small_mode_speaker: '小音量曲线已生效', medium_mode_speaker: '中音量曲线已生效',
+    large_mode_speaker: '大音量曲线已生效', idle: '等待音乐播放', route: '等待普通扬声器外放',
+    off: '请在系统音效中选择「经典」', profile: '当前应用使用其他杜比场景',
+    eq_off: '系统均衡器未启用', custom: '已保留现有自定义 EQ',
+    stopped: '服务已停止', not_started: '等待服务启动'
+  };
+  const clarity = state.clarity || {};
+  const running = state.active?.clarity && !state.disabled && !bootMissing;
+  const message = running ? (clarityStates[clarity.state] || '当前调音暂不支持') : '未开启';
+  $('clarityStatus').textContent = clarity.restorePending && (!running || clarity.state === 'stopped')
+    ? '尚未确认 EQ 恢复，请查看高级诊断。' : '本次开机 · ' + message;
   const bassNames=['原厂','轻度增强','中度增强','较强增强'];
   const bassStates={stock:'保持原厂',active:'增强已写入并核对',idle:'等待扬声器播放',other_route:'其他输出路径，暂停增强',communication_or_mode_unknown:'通话或模式未确认，暂停增强',gain_changed:'功放状态变化，暂停增强',system_owned:'系统已接管，等待下次完整启动外放',nonfactory_attenuation:'当前不是已验证的原厂衰减，未覆盖',unsupported_hardware:'功放或路由不符合已验证条件',error:'控制异常，请查看诊断',error_restored:'控制异常，已释放并恢复本模块持有的设置',restore_failed:'恢复未确认，请关闭模块并重启',watchdog_restored:'后台退出，已执行回退',service_stopped_check_restore:'后台已停止，需核对恢复状态',stale:'记录来自上次开机',stopped_restored:'已停止并释放设置',not_started:'尚未启动'};
   const activeBass=state.active?.bassBoost??0;
@@ -85,7 +98,7 @@ async function save(event){
       if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)||pkg.length>200){throw userError('这条应用规则无效，请删除后从应用列表重新添加。');}
       if(Object.hasOwn(appScenes,pkg))throw userError('同一个应用只能添加一条规则，请删除重复项。');appScenes[pkg]=row.querySelector('input[type=radio]:checked').value;
     }
-    if(Object.keys(appScenes).length>256)throw userError('最多可保存 256 条应用规则。');config={version:1,volumeUnity:$('unity').checked,effectMode:selectedMode(),appScenes,bassBoost:Number(document.querySelector('input[name="bass"]:checked').value)};
+    if(Object.keys(appScenes).length>256)throw userError('最多可保存 256 条应用规则。');config={version:1,clarity:$('clarity').checked,volumeUnity:$('unity').checked,effectMode:selectedMode(),appScenes,bassBoost:Number(document.querySelector('input[name="bass"]:checked').value)};
   }catch(error){fail(error);return;}
   busy=true;controls();
   try{

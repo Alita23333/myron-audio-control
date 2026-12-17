@@ -19,9 +19,9 @@ $javac=Join-Path $JdkRoot 'bin/javac.exe'
 $jar=Join-Path $JdkRoot 'bin/jar.exe'
 foreach($tool in @($javac,$jar,$androidJar,$d8)){if(-not(Test-Path -LiteralPath $tool)){throw "Missing JDK/SDK build dependency: $tool"}}
 New-Item -ItemType Directory -Force "$root/build/catalog-classes","$root/build/catalog-dex","$source/lib" | Out-Null
-& $javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -classpath $androidJar -d "$root/build/catalog-classes" "$root/java/AppCatalog.java"
+& $javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -classpath $androidJar -d "$root/build/catalog-classes" "$root/java/AppCatalog.java" "$root/java/Clarity.java"
 if($LASTEXITCODE -ne 0){throw 'Application catalog Java build failed'}
-& $d8 --lib $androidJar --min-api 26 --output "$root/build/catalog-dex" "$root/build/catalog-classes/dev/myron/audio/AppCatalog.class"
+& $d8 --lib $androidJar --min-api 26 --output "$root/build/catalog-dex" "$root/build/catalog-classes/dev/myron/audio/AppCatalog.class" "$root/build/catalog-classes/dev/myron/audio/Clarity.class"
 if($LASTEXITCODE -ne 0){throw 'Application catalog DEX build failed'}
 & $jar cf "$source/lib/app-catalog.jar" -C "$root/build/catalog-dex" classes.dex
 if($LASTEXITCODE -ne 0){throw 'Application catalog packaging failed'}

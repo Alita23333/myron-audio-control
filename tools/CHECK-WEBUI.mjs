@@ -18,6 +18,8 @@ assert(app.includes('name.textContent=app.label'),'App labels must be text, not 
 assert(app.includes("if(event.target.closest('#appPicker'))return"),'App search must not mark the config dirty');
 assert(!app.includes('input.placeholder='),'Manual package entry remains');
 assert(app.includes("bassBoost:Number(document.querySelector('input[name=\"bass\"]:checked').value)"),'Bass selection is not submitted');
+assert(html.includes('id="clarity"') && app.includes('config.clarity===true'));
+assert(app.includes("clarity:$('clarity').checked"));
 const sourceIds=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
 assert.equal(new Set(sourceIds).size,sourceIds.length,'Duplicate DOM IDs');
 for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert(sourceIds.includes(id),`Missing element: ${id}`);

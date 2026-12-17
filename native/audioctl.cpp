@@ -39,7 +39,14 @@ static void writeFile(const std::string& p,const std::string& s) {
 }
 static std::string prop(const char* name){char b[PROP_VALUE_MAX]{};__system_property_get(name,b);return b;}
 static void validateConfig(const Json& c){
-    if(!c.is_object()||(c.size()!=4&&c.size()!=5)||(c.size()==5&&!c.contains("bassBoost"))||!c.contains("version")||c["version"]!=1||!c.contains("volumeUnity")||!c["volumeUnity"].is_boolean()||!c.contains("effectMode")||!c["effectMode"].is_string()||!c.contains("appScenes")||!c["appScenes"].is_object()) throw std::runtime_error("invalid config schema");
+    if(!c.is_object()||c.size()<4||c.size()>6||!c.contains("version")||c["version"]!=1||!c.contains("volumeUnity")||!c["volumeUnity"].is_boolean()||!c.contains("effectMode")||!c["effectMode"].is_string()||!c.contains("appScenes")||!c["appScenes"].is_object()) throw std::runtime_error("invalid config schema");
+    for (const auto& item : c.items()) {
+        const auto& key = item.key();
+        if (key!="version" && key!="volumeUnity" && key!="effectMode" && key!="appScenes" &&
+            key!="bassBoost" && key!="clarity") throw std::runtime_error("unknown config field");
+    }
+    if (c.contains("clarity") && !c["clarity"].is_boolean())
+        throw std::runtime_error("clarity must be boolean");
     if(c.contains("bassBoost")&&(!c["bassBoost"].is_number_integer()||c["bassBoost"]<0||c["bassBoost"]>3))throw std::runtime_error("bassBoost must be an integer from 0 to 3");
     std::string mode=c["effectMode"];
     if(mode!="stock"&&mode!="default"&&mode!="per-app") throw std::runtime_error("invalid effectMode");
@@ -119,6 +126,7 @@ static void stage(const Json& c,const std::string& scope){
     auto payload=generate(c);timespec ts{};clock_gettime(CLOCK_REALTIME,&ts);
     std::string name="gen-"+std::to_string(ts.tv_sec)+"-"+std::to_string(ts.tv_nsec)+"-"+std::to_string(getpid()),p=root+"/runtime/"+name;mkdirSafe(p);
     Json config=c;if(!config.contains("bassBoost"))config["bassBoost"]=0;
+    if (!config.contains("clarity")) config["clarity"]=false;
     writeFile(p+"/config.json",config.dump(2)+"\n");writeFile(p+"/audio_lowpower_app_list.xml",payload.first);writeFile(p+"/audio_effects_config.json",payload.second);
     Json meta={{"scope",scope},{"xmlHash",digest(payload.first)},{"effectHash",digest(payload.second)},{"baseXmlHash",digest(readFile(baselineRoot+"/audio_lowpower_app_list.xml"))},{"baseEffectHash",digest(readFile(baselineRoot+"/audio_effects_config.json"))}};writeFile(p+"/meta.json",meta.dump(2)+"\n");pointer("pending",name);
 }
@@ -222,6 +230,17 @@ int main(int argc,char** argv){
             state["bootLog"]=exists(root+"/boot-status.log")?readFile(root+"/boot-status.log"):"No boot verification yet";state["nativeReadLog"]=logs();
             state["unmountOnlyPolicyRecognized"]=unmountOnlyPolicy();state["versionPolicy"]="capability/schema based; no firmware or Zygisk version whitelist";
             state["baselineSource"]=resolveBaseline();if(exists(state["baselineSource"].get<std::string>()+"/meta.json"))state["baselineMeta"]=Json::parse(readFile(state["baselineSource"].get<std::string>()+"/meta.json"));
+            state["clarity"]={{"state","not_started"}};
+            const auto report = root + "/runtime/clarity.json";
+            if (exists(report)) {
+                auto info = Json::parse(readFile(report), nullptr, false);
+                if (info.is_object() && info.value("bootId","") == trim(readFile("/proc/sys/kernel/random/boot_id"))) {
+                    int pid = info.value("pid", 0);
+                    if (pid <= 1 || kill(pid,0) != 0) info["state"]="stopped";
+                    state["clarity"]=info;
+                }
+            }
+            state["clarity"]["restorePending"]=exists(root+"/runtime/clarity-owned");
             state["bass"]={{"state","not_started"},{"running",false}};
             if(exists(root+"/runtime/bass-status.json")){
                 auto b=Json::parse(readFile(root+"/runtime/bass-status.json"));bool current=b.value("bootId",std::string())==trim(readFile("/proc/sys/kernel/random/boot_id"));

@@ -2,7 +2,7 @@
 MODDIR=${0%/*}
 LOG="$MODDIR/boot-status.log"
 READY="$MODDIR/runtime/boot-ready"
-rm -f "$READY"
+rm -f "$READY" "$MODDIR/runtime/clarity-stop" "$MODDIR/runtime/clarity.json"
 {
     echo "boot_id=$(cat /proc/sys/kernel/random/boot_id)"
     echo "timestamp=$(date '+%F %T')"
